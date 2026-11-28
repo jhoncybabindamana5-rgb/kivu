@@ -53,6 +53,7 @@ input,select{background:var(--bg2);border:1px solid #fff2;border-radius:6px;colo
 #sk{flex:1 1 200px;accent-color:var(--ac)}#vo{width:80px;accent-color:var(--ac)}
 #ct button{background:none;border:0;font-size:18px}
 #ct select{padding:4px}
+#ytb{position:fixed;inset:0;background:#000;z-index:60;display:flex;flex-direction:column;padding:10px}#ytb[hidden]{display:none}#yf{flex:1}
 @media(max-width:600px){.po{flex-basis:120px}#q{width:100px}.logo{font-size:20px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
@@ -61,6 +62,7 @@ input,select{background:var(--bg2);border:1px solid #fff2;border-radius:6px;colo
 <input id="q" type="search" placeholder="Rechercher" aria-label="Rechercher">
 <a id="pf" class="av" href="#login" aria-label="Profil">?</a></header>
 <main id="m"></main>
+<div id="ytb" hidden><button class="btn" id="ytx">← Retour</button><div id="yf"></div></div>
 <div id="pl" hidden><video id="v" playsinline></video>
 <div id="top"><button class="btn" id="bk">← Retour</button><b id="pt"></b></div>
 <div id="err"></div>
@@ -79,6 +81,9 @@ const sb=supabase.createClient(SB_URL,SB_KEY);
 let D=[],U=null,FV=[],PG={};
 const byId=i=>D.find(x=>x.id==i);
 const hue=x=>[...x.t].reduce((a,c)=>a+c.charCodeAt(0),0)*7%360;
+const q=u=>String(u).replace(/'/g,'%27').replace(/"/g,'%22');
+const bgp=(x,h)=>x.po?`linear-gradient(0deg,#000c,#0000 50%),url('${q(x.po)}') center/cover`:`linear-gradient(160deg,hsl(${h},55%,36%),hsl(${(h+55)%360},60%,9%))`;
+const bgb=(x,h)=>`${x.bd?`url('${q(x.bd)}') center/cover,`:''}linear-gradient(120deg,hsl(${h},60%,30%),hsl(${(h+70)%360},60%,8%))`;
 async function setUser(u){const p=await sb.from('profiles').select('name,avatar,role').eq('id',u.id).maybeSingle();const d=p.data||{};U={e:u.email,id:u.id,n:d.name||u.email.split('@')[0],a:d.avatar,role:d.role};await loadUser()}
 async function loadUser(){FV=[];PG={};if(!U)return;
 const f=await sb.from('favorites').select('title_id');FV=(f.data||[]).map(r=>r.title_id);
@@ -87,17 +92,17 @@ const p=await sb.from('watch_progress').select('title_id,episode_id,position_sec
 const fav=()=>FV;
 const hist=()=>{const o=[];Object.entries(PG).sort((a,b)=>b[1].u.localeCompare(a[1].u)).forEach(([k])=>{const i=k.split('|')[0];if(!o.includes(i))o.push(i)});return o};
 const pos=(id,ep)=>{const x=byId(id);const e=x&&x.k=='s'&&x.e[ep]?x.e[ep][2]:'';return PG[id+'|'+e]||null};
-const dur=x=>x.k=='s'?x.e.length+' épisodes':x.m+' min';
+const dur=x=>x.k=='s'?x.e.length+' épisodes':(x.m?x.m+' min':'');
 function po(x){const h=hue(x),p=pos(x.id,0);const r=p&&p.d?Math.min(100,p.t/p.d*100):0;
-return `<div class="po" tabindex="0" role="link" data-id="${x.id}" style="background:linear-gradient(160deg,hsl(${h},55%,36%),hsl(${(h+55)%360},60%,9%))"><b>${x.t}</b><i>${x.y} · ${x.g[0]}</i>${r?`<div class="pr" style="width:${r}%"></div>`:''}</div>`}
+return `<div class="po" tabindex="0" role="link" aria-label="${x.t}" data-id="${x.id}" style="background:${bgp(x,h)}">${x.po?'':`<b>${x.t}</b><i>${x.y||''} · ${x.g[0]||''}</i>`}${r?`<div class="pr" style="width:${r}%"></div>`:''}</div>`}
 const row=(t,a)=>a.length?`<section><h2>${t}</h2><div class="row">${a.map(po).join('')}</div></section>`:'';
-function hero(x){const h=hue(x);return `<div class="hero" style="background:linear-gradient(120deg,hsl(${h},60%,30%),hsl(${(h+70)%360},60%,8%))"><div><h1>${x.t}</h1><p class="meta">${x.y} · ${dur(x)} · ${x.g.join(', ')}</p><p class="desc">${x.d}</p><button class="btn p" data-play="${x.id}">▶ Lecture</button><button class="btn" data-fav="${x.id}">${fav().includes(x.id)?'✓ Dans ma liste':'+ Ma liste'}</button><button class="btn" data-id="${x.id}">Infos</button></div></div>`}
+function hero(x){const h=hue(x);return `<div class="hero" style="background:${bgb(x,h)}"><div><h1>${x.t}</h1><p class="meta">${x.y||''} · ${dur(x)} · ${x.g.join(', ')}</p><p class="desc">${x.d||''}</p><button class="btn p" data-play="${x.id}">▶ Lecture</button><button class="btn" data-fav="${x.id}">${fav().includes(x.id)?'✓ Dans ma liste':'+ Ma liste'}</button><button class="btn" data-id="${x.id}">Infos</button></div></div>`}
 function home(){if(!D.length)return cat('Aucun titre pour le moment',[]);const hs=hist().map(byId).filter(Boolean);
 return hero(D.find(x=>x.t=='Tears of Steel')||D[0])+row('Reprendre',hs)+row('Films populaires',D.filter(x=>x.k=='f'&&x.p))+row('Tendances',D.filter(x=>x.tr))+['Action','Comédie','Drame','Science-fiction','Animation'].map(g=>row(g,D.filter(x=>x.g.includes(g)))).join('')+row('Films africains',D.filter(x=>x.g.includes('Afrique')&&x.k=='f'))+row('Séries populaires',D.filter(x=>x.k=='s'&&x.p))+row('Nouveautés',D.filter(x=>x.n))}
 const cat=(t,a)=>`<div class="pad"><h2>${t}</h2>${a.length?`<div class="grid">${a.map(po).join('')}</div>`:'<p class="meta">Rien ici pour le moment. Ajoutez des titres avec « + Ma liste ».</p>'}</div>`;
 function detail(x){const h=hue(x),f=fav().includes(x.id);
 const sim=D.filter(y=>y.id!=x.id&&y.g.some(g=>x.g.includes(g)));
-return `<div class="bd" style="background:linear-gradient(120deg,hsl(${h},60%,30%),hsl(${(h+70)%360},60%,8%))"><div><h1>${x.t}</h1><p class="meta">${x.y} · ${dur(x)}</p><p style="margin-bottom:10px">${x.g.map(g=>`<span class="tag">${g}</span>`).join('')}</p><p class="desc">${x.d}</p><button class="btn p" data-play="${x.id}">▶ Lecture</button><button class="btn" data-play="${x.id}" data-tr="1">Bande-annonce</button><button class="btn" data-fav="${x.id}">${f?'✓ Dans ma liste':'+ Ma liste'}</button></div></div>`+
+return `<div class="bd" style="background:${bgb(x,h)}"><div><h1>${x.t}</h1><p class="meta">${x.y||''} · ${dur(x)}</p><p style="margin-bottom:10px">${x.g.map(g=>`<span class="tag">${g}</span>`).join('')}</p><p class="desc">${x.d||''}</p><button class="btn p" data-play="${x.id}">▶ Lecture</button><button class="btn" data-play="${x.id}" data-tr="1">Bande-annonce</button><button class="btn" data-fav="${x.id}">${f?'✓ Dans ma liste':'+ Ma liste'}</button></div></div>`+
 (x.k=='s'?`<section><h2>Épisodes</h2>${x.e.map((e,i)=>`<div class="ep" data-play="${x.id}" data-ep="${i}"><b>${i+1}</b><span>${e[0]}</span></div>`).join('')}</section>`:'')+row('Titres similaires',sim)}
 function auth(){if(U)return profile();return `<div class="pad"><form id="af"><h2>Connexion / Inscription</h2><input name="n" placeholder="Prénom (inscription)"><input name="e" type="email" placeholder="E-mail" required><input name="p" type="password" placeholder="Mot de passe (6 caractères min.)" minlength="6" required><button class="btn p" value="in">Se connecter</button><button class="btn" value="up">Créer un compte</button><p class="msg" id="am"></p></form></div>`}
 function profile(){const hs=hist().map(byId).filter(Boolean);return `<div class="pad"><h2>Profil de ${U.n}</h2><p class="meta">${U.e}</p><p style="margin:12px 0">Avatar : ${['😀','🎬','🦁','🚀','🌍'].map(a=>`<button class="btn" data-av="${a}">${a}</button>`).join('')}</p><button class="btn" id="lo">Se déconnecter</button></div>`+row('Historique de visionnage',hs)}
@@ -134,8 +139,11 @@ function save(){if(!U||!cur||cur.tr||!v.duration)return;const e=cur.x.k=='s'?cur
 PG[cur.x.id+'|'+(e||'')]={t:v.currentTime,d:v.duration,u:n};
 sb.from('watch_progress').upsert({title_id:cur.x.id,episode_id:e,position_seconds:Math.floor(v.currentTime),duration_seconds:Math.floor(v.duration),updated_at:n},{onConflict:'user_id,title_id,episode_id'}).then(()=>{})}
 const fmt=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
-function play(id,ep,tr){const x=byId(id);cur={x,ep,tr};
-const src=x.k=='s'?x.e[ep][1]:x.s;$('#pt').textContent=x.t+(x.k=='s'?' — '+x.e[ep][0]:tr?' (bande-annonce)':'');
+function play(id,ep,tr){const x=byId(id);
+if(tr&&x.tu){const m=x.tu.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/);
+if(m){$('#yf').innerHTML=`<iframe src="https://www.youtube.com/embed/${m[1]}?autoplay=1" allow="autoplay;encrypted-media;fullscreen" allowfullscreen style="width:100%;height:100%;border:0"></iframe>`;$('#ytb').hidden=false;return}}
+cur={x,ep,tr};
+const src=tr&&x.tu?x.tu:(x.k=='s'?x.e[ep][1]:x.s);$('#pt').textContent=x.t+(x.k=='s'?' — '+x.e[ep][0]:tr?' (bande-annonce)':'');
 $('#err').textContent='';$('#pl').hidden=false;document.body.style.overflow='hidden';
 if(hls){hls.destroy();hls=null}$('#ql').innerHTML='<option value="-1">Auto</option>';
 if(x.h&&ep==0&&x.k=='f'&&!tr&&window.Hls&&Hls.isSupported()){hls=new Hls();hls.loadSource(x.h);hls.attachMedia(v);
@@ -162,9 +170,10 @@ $('#mu').onclick=()=>{v.muted=!v.muted;$('#mu').textContent=v.muted?'🔇':'🔊
 $('#cc').onclick=()=>{if(tk)tk.track.mode=tk.track.mode=='showing'?'hidden':'showing'};
 $('#ql').onchange=e=>{if(hls)hls.currentLevel=+e.target.value};
 $('#fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('#pl').requestFullscreen&&$('#pl').requestFullscreen();
+$('#ytx').onclick=()=>{$('#yf').innerHTML='';$('#ytb').hidden=true};
 (async()=>{const r=await sb.from('titles').select('*,episodes(id,season,number,title,video_url)').order('created_at');
 if(r.error)$('#m').innerHTML='<div class="pad"><p class="msg">Connexion à la base impossible : '+r.error.message+'</p></div>';
-D=(r.data||[]).map((x,i)=>({id:x.id,t:x.title,y:x.year,m:x.minutes,g:x.genres||[],k:x.kind=='serie'?'s':'f',d:x.description,s:x.video_url,n:x.is_new,p:1,tr:i<4,h:x.title=='Big Buck Bunny'?HL:null,e:x.kind=='serie'?(x.episodes||[]).sort((a,b)=>a.season-b.season||a.number-b.number).map(e=>[e.title,e.video_url,e.id]):null}));
+D=(r.data||[]).map((x,i)=>({id:x.id,t:x.title,y:x.year,m:x.minutes,g:x.genres||[],k:x.kind=='serie'?'s':'f',d:x.description,s:x.video_url,po:x.poster_url,bd:x.backdrop_url,tu:x.trailer_url,n:x.is_new,p:1,tr:i<4,h:x.title=='Big Buck Bunny'?HL:null,e:x.kind=='serie'?(x.episodes||[]).sort((a,b)=>a.season-b.season||a.number-b.number).map(e=>[e.title,e.video_url,e.id]):null}));
 const ss=await sb.auth.getSession();if(ss.data.session)await setUser(ss.data.session.user);
 if(!r.error)route()})();
 </script></body></html>
