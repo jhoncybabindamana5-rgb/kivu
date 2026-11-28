@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kivu — Administration</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#0d0d12;--bg2:#17171f;--tx:#f3f1ee;--mu:#9a98a3;--ac:#ff3d57;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,sans-serif;padding:16px;max-width:760px;margin:0 auto}
+h1{font:900 28px Impact,'Arial Narrow Bold',sans-serif;color:var(--ac);margin-bottom:4px}
+h2{font-size:18px;margin:26px 0 10px}
+a{color:var(--ac)}
+.mu{color:var(--mu);font-size:13px}
+form{display:grid;gap:8px;background:var(--bg2);padding:14px;border-radius:10px}
+input,select,textarea{background:var(--bg);border:1px solid #fff2;border-radius:6px;color:var(--tx);padding:9px;font:inherit;width:100%}
+label{display:flex;gap:8px;align-items:center}label input{width:auto}
+button{border:0;border-radius:6px;padding:9px 14px;font:inherit;font-weight:700;cursor:pointer;background:#fff2;color:var(--tx)}
+button.p{background:var(--ac)}button.d{background:#5a1620}
+.it{background:var(--bg2);border-radius:8px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;justify-content:space-between;align-items:center}
+.it div:first-child{min-width:0}.it b{display:block;overflow-wrap:anywhere}
+.st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.st div{background:var(--bg2);border-radius:8px;padding:10px;text-align:center}.st b{font-size:22px;display:block}
+#msg{position:sticky;top:0;background:var(--ac);padding:8px 12px;border-radius:6px;margin:8px 0;display:none}
+</style></head><body>
+<h1>KIVU Admin</h1><p class="mu"><a href="./">← Retour au site</a></p>
+<div id="msg"></div>
+<div id="app">Chargement…</div>
+<script>
+const sb=supabase.createClient('https://axupdatuqccoajbvegvr.supabase.co','sb_publishable_5J3__U28lkKy0QL7OOskQw_xCUEOFLu');
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let ME=null,T=[];
+function say(t){const m=$('#msg');m.textContent=t;m.style.display='block';setTimeout(()=>m.style.display='none',4000)}
+async function init(){
+const s=await sb.auth.getSession();
+if(!s.data.session){$('#app').innerHTML='<p>Connecte-toi d’abord sur <a href="./#login">le site</a>, puis reviens ici.</p>';return}
+ME=s.data.session.user.id;
+const p=await sb.from('profiles').select('role').eq('id',ME).maybeSingle();
+if(!p.data||p.data.role!='admin'){$('#app').innerHTML='<p>Cette page est réservée aux administrateurs.</p>';return}
+load()}
+async function load(){
+const t=await sb.from('titles').select('*,episodes(id,season,number,title)').order('created_at',{ascending:false});
+const u=await sb.from('profiles').select('id,name,role').order('created_at');
+const w=await sb.from('watch_progress').select('title_id,user_id');
+if(t.error){say(t.error.message);return}
+T=t.data||[];const U=u.data||[],W=w.data||[],v={};
+W.forEach(r=>v[r.title_id]=(v[r.title_id]||0)+1);
+const series=T.filter(x=>x.kind=='serie');
+$('#app').innerHTML=`
+<h2>Statistiques</h2><div class="st"><div><b>${T.length}</b>titres</div><div><b>${U.length}</b>utilisateurs</div><div><b>${W.length}</b>lectures suivies</div></div>
+<h2>Ajouter un film ou une série</h2>
+<form onsubmit="addT(event)"><select name="kind"><option value="film">Film</option><option value="serie">Série</option></select>
+<input name="title" placeholder="Titre" required><input name="year" type="number" placeholder="Année"><input name="minutes" type="number" placeholder="Durée (minutes)">
+<input name="genres" placeholder="Genres, séparés par des virgules"><textarea name="description" rows="3" placeholder="Description"></textarea>
+<input name="poster_url" placeholder="Lien de l’affiche (https://…)"><input name="backdrop_url" placeholder="Lien de l’image de fond"><input name="video_url" placeholder="Lien de la vidéo (.mp4 ou .m3u8)"><input name="trailer_url" placeholder="Lien de la bande-annonce">
+<label><input type="checkbox" name="is_new"> Nouveauté</label><button class="p">Ajouter</button></form>
+<h2>Ajouter un épisode</h2>
+${series.length?`<form onsubmit="addE(event)"><select name="title_id">${series.map(x=>`<option value="${x.id}">${esc(x.title)}</option>`).join('')}</select>
+<input name="season" type="number" value="1" min="1" required><input name="number" type="number" placeholder="Numéro d’épisode" required><input name="title" placeholder="Titre de l’épisode" required><input name="video_url" placeholder="Lien de la vidéo" required><button class="p">Ajouter l’épisode</button></form>`:'<p class="mu">Ajoutez d’abord une série.</p>'}
+<h2>Contenus</h2>${T.map(x=>`<div class="it"><div><b>${esc(x.title)}</b><span class="mu">${x.kind} · ${x.year||'—'} · ${v[x.id]||0} lecture(s)${x.kind=='serie'?' · '+(x.episodes||[]).length+' épisode(s)':''}</span></div>
+<div><button onclick="editT('${x.id}')">Modifier</button> <button class="d" onclick="delT('${x.id}')">Supprimer</button></div></div>`).join('')||'<p class="mu">Aucun contenu.</p>'}
+<h2>Utilisateurs</h2>${U.map(x=>`<div class="it"><div><b>${esc(x.name)}</b><span class="mu">${x.role}</span></div>${x.id==ME?'<span class="mu">vous</span>':`<button onclick="role('${x.id}','${x.role=='admin'?'user':'admin'}')">${x.role=='admin'?'Retirer admin':'Rendre admin'}</button>`}</div>`).join('')}`}
+async function addT(e){e.preventDefault();const f=new FormData(e.target),o=Object.fromEntries(f);
+const r=await sb.from('titles').insert({kind:o.kind,title:o.title,year:o.year?+o.year:null,minutes:o.minutes?+o.minutes:null,genres:o.genres?o.genres.split(',').map(s=>s.trim()).filter(Boolean):[],description:o.description||null,poster_url:o.poster_url||null,backdrop_url:o.backdrop_url||null,video_url:o.video_url||null,trailer_url:o.trailer_url||null,is_new:!!o.is_new});
+say(r.error?r.error.message:'Titre ajouté');if(!r.error)load()}
+async function addE(e){e.preventDefault();const o=Object.fromEntries(new FormData(e.target));
+const r=await sb.from('episodes').insert({title_id:o.title_id,season:+o.season,number:+o.number,title:o.title,video_url:o.video_url});
+say(r.error?r.error.message:'Épisode ajouté');if(!r.error)load()}
+async function delT(id){if(!confirm('Supprimer ce contenu et ses épisodes ?'))return;
+const r=await sb.from('titles').delete().eq('id',id);say(r.error?r.error.message:'Supprimé');load()}
+async function editT(id){const x=T.find(z=>z.id==id),F=[['title','Titre'],['description','Description'],['poster_url','Lien de l’affiche'],['backdrop_url','Lien de l’image de fond'],['video_url','Lien de la vidéo'],['trailer_url','Lien de la bande-annonce']],u={};
+for(const [k,l] of F){const v=prompt(l+' (laisser tel quel = OK)',x[k]||'');if(v===null)return;u[k]=v.trim()||null}
+if(!u.title)u.title=x.title;
+const r=await sb.from('titles').update(u).eq('id',id);say(r.error?r.error.message:'Modifié');load()}
+async function role(id,rl){const r=await sb.from('profiles').update({role:rl}).eq('id',id);say(r.error?r.error.message:'Rôle modifié');load()}
+init();
+</script></body></html>
